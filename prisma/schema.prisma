@@ -1,0 +1,197 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Tenant {
+  id        String   @id @default(cuid())
+  name      String
+  subdomain String?  @unique
+  status    String
+  planCode  String?
+  users     User[]
+  venues    Venue[]
+  fields    Field[]
+  pricingRules PricingRule[]
+  blackouts Blackout[]
+  bookings  Booking[]
+  payments  Payment[]
+  subscriptions Subscription[]
+  notifications Notification[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model User {
+  id           String   @id @default(cuid())
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id])
+  name         String
+  email        String
+  role         Role     @default(MANAGER)
+  passwordHash String
+  createdAt    DateTime @default(now())
+
+  @@unique([tenantId, email])
+}
+
+model Customer {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  phone        String?
+  passwordHash String
+  bookings     Booking[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+enum Role {
+  OWNER
+  MANAGER
+  OPERATOR
+  VIEWER
+}
+
+model Venue {
+  id           String   @id @default(cuid())
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id])
+  name         String
+  address      String?
+  lat          Float?
+  lng          Float?
+  openingHours Json?
+  fields       Field[]
+  createdAt    DateTime @default(now())
+}
+
+model Field {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  venueId   String
+  venue     Venue    @relation(fields: [venueId], references: [id])
+  name      String
+  surface   String?
+  roofed    Boolean  @default(false)
+  lights    Boolean  @default(false)
+  size      String?
+  photoUrl  String?
+  pricings  PricingRule[]
+  bookings  Booking[]
+}
+
+model PricingRule {
+  id           String   @id @default(cuid())
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id])
+  venueId      String?
+  fieldId      String?
+  field        Field?   @relation(fields: [fieldId], references: [id])
+  dayOfWeek    Int
+  startTime    String
+  endTime      String
+  pricePerHour Int
+  meta         Json?
+}
+
+model Blackout {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  scope     String
+  venueId   String?
+  fieldId   String?
+  startAt   DateTime
+  endAt     DateTime
+  reason    String?
+}
+
+model Booking {
+  id           String   @id @default(cuid())
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id])
+  customerId   String
+  customer     Customer @relation(fields: [customerId], references: [id])
+  fieldId      String
+  field        Field    @relation(fields: [fieldId], references: [id])
+  startAt      DateTime
+  endAt        DateTime
+  status       BookingStatus @default(DRAFT)
+  totalAmount  Int?
+  currency     String? @default("USD")
+  holdExpiresAt DateTime?
+  payments     Payment[]
+  createdAt    DateTime @default(now())
+
+  @@index([tenantId, fieldId, startAt, endAt])
+}
+
+enum BookingStatus {
+  DRAFT
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
+
+model Payment {
+  id           String   @id @default(cuid())
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id])
+  bookingId    String?
+  booking      Booking? @relation(fields: [bookingId], references: [id])
+  provider     String
+  status       String
+  amount       Int
+  externalRef  String?
+  fee          Int?
+  createdAt    DateTime @default(now())
+}
+
+model Subscription {
+  id                    String   @id @default(cuid())
+  tenantId              String
+  tenant                Tenant   @relation(fields: [tenantId], references: [id])
+  stripeCustomerId      String?
+  stripeSubscriptionId  String?
+  planCode              String
+  status                String
+  currentPeriodEnd      DateTime?
+}
+
+model PlanLimit {
+  planCode   String @id
+  maxFields  Int
+  maxManagers Int
+  feePercent Int
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  type      NotificationType
+  title     String
+  message   String
+  userId    String?
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  isRead    Boolean  @default(false)
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, isRead])
+  @@index([tenantId, createdAt])
+}
+
+enum NotificationType {
+  NEW_BOOKING
+  PAYMENT_CONFIRMED
+  BOOKING_CANCELLED
+  BOOKING_REFUNDED
+  BOOKING_REMINDER
+  SYSTEM_ALERT
+}

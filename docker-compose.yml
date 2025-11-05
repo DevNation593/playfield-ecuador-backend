@@ -1,0 +1,23 @@
+version: '3.8'
+services:
+  postgres:
+    image: postgres:15
+    restart: always
+    environment:
+      POSTGRES_USER: playfield
+      POSTGRES_PASSWORD: playfield
+      POSTGRES_DB: playfield
+    ports:
+      - '5433:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7
+    ports:
+      - '6380:6379'
+
+  # optional: stripe-webhook-forwarder or localstack could be added later
+
+volumes:
+  pgdata:
